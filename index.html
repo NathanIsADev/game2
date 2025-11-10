@@ -1,0 +1,281 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Streichholz nehmen — Spiel</title>
+  <link href="https://fonts.googleapis.com/css2?family=Kalam:wght@400;700&family=Inter:wght@300;400;600&display=swap" rel="stylesheet">
+  <style>
+    :root{
+      --bg:#f3efe6;
+      --panel:#ffffff;
+      --accent:#ff6b6b;
+      --muted:#6b6b6b;
+      --glass: rgba(255,255,255,0.6);
+      --shadow: 0 6px 18px rgba(16,24,40,0.08);
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%;margin:0;font-family:Inter, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial}
+    body{
+      background: linear-gradient(180deg,#f6f4f0 0%,var(--bg) 100%);
+      display:flex;align-items:center;justify-content:center;padding:32px;
+      color:#111;
+    }
+    .card{
+      width:960px;max-width:96%;background:var(--panel);border-radius:18px;padding:22px;box-shadow:var(--shadow);
+      display:grid;grid-template-columns:360px 1fr;gap:18px;align-items:start;
+    }
+    header{grid-column:1/-1;display:flex;align-items:center;gap:12px}
+    .logo{
+      width:68px;height:68px;border-radius:12px;background:linear-gradient(135deg,#fff 0%,#ffecec 100%);display:flex;align-items:center;justify-content:center;font-family:Kalam, cursive;font-size:18px;color:var(--accent);box-shadow:0 4px 12px rgba(0,0,0,0.06)
+    }
+    h1{margin:0;font-family:Kalam, cursive;font-size:22px}
+    p.lead{margin:4px 0 0;color:var(--muted);font-size:13px}
+
+    .controls{
+      padding:18px;border-radius:12px;background:linear-gradient(180deg,rgba(255,255,255,0.6),rgba(255,255,255,0.85));box-shadow:0 3px 10px rgba(16,24,40,0.04);
+    }
+    label{display:block;font-size:13px;color:var(--muted);margin-bottom:6px}
+    .row{display:flex;gap:8px;align-items:center}
+    input[type=number]{width:100%;padding:10px;border-radius:8px;border:1px solid #eee;font-size:15px}
+    .btn{background:var(--accent);color:white;padding:10px 14px;border-radius:10px;border:0;cursor:pointer;font-weight:600}
+    .btn.ghost{background:transparent;border:1px solid #eee;color:var(--muted);font-weight:500}
+    .status{
+      padding:14px;margin-top:14px;border-radius:10px;border:1px dashed rgba(0,0,0,0.06);background:linear-gradient(180deg,rgba(250,250,250,0.9),transparent)
+    }
+    .turn{font-weight:700}
+    .board{
+      padding:18px;border-radius:12px;background:linear-gradient(180deg,#fff,#fbfbfb);min-height:300px;display:flex;flex-direction:column;gap:14px;align-items:stretch;justify-content:flex-start;
+    }
+
+    .matches-wrap{flex:1;display:flex;flex-wrap:wrap;gap:8px;padding:6px;align-content:flex-start}
+    .match{
+      width:14px;height:80px;border-radius:6px;position:relative;transform-origin:center bottom;transition:transform .45s cubic-bezier(.2,.9,.3,1),opacity .35s;display:inline-block
+    }
+    .match .stick{position:absolute;left:50%;transform:translateX(-50%);bottom:6px;width:8px;height:60px;background:#d48a6a;border-radius:3px}
+    .match .head{position:absolute;left:50%;transform:translateX(-50%);top:0;width:14px;height:18px;border-radius:8px;background:linear-gradient(180deg,#ffb3a3,#ff6b6b)}
+    .match.taken{transform:translateY(16px) rotate(-18deg) scale(.3);opacity:0}
+
+    .controls-take{display:flex;gap:8px}
+    .small{font-size:13px;color:var(--muted)}
+
+    .footer{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;margin-top:6px}
+    .winner{font-weight:700;color:var(--accent)}
+
+    /* responsive */
+    @media (max-width:880px){.card{grid-template-columns:1fr;}}
+  </style>
+</head>
+<body>
+  <div class="card" role="application">
+    <header>
+      <div class="logo">Streichholz</div>
+      <div>
+        <h1>Streichholz nehmen</h1>
+        <p class="lead">Zwei Spieler. 1–3 Streichhölzer pro Zug. Wer das letzte Streichholz zieht, verliert.</p>
+      </div>
+    </header>
+
+    <section class="controls" aria-labelledby="setup-title">
+      <h3 id="setup-title" style="margin:0 0 10px;font-size:15px">Spiel starten</h3>
+      <label for="initial">Anzahl Streichhölzer (Spieler 1 wählt)</label>
+      <div class="row" style="margin-bottom:10px">
+        <input id="initial" type="number" min="5" max="60" value="21" />
+        <button id="startBtn" class="btn">Start</button>
+        <button id="resetBtn" class="btn ghost">Zurücksetzen</button>
+      </div>
+
+      <div class="status" id="statusBox">
+        <div class="small">Aktueller Spielstand</div>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px">
+          <div>
+            <div class="small">Übrige Streichhölzer</div>
+            <div id="remaining" style="font-weight:800;font-size:20px">—</div>
+          </div>
+          <div style="text-align:right">
+            <div class="small">Am Zug</div>
+            <div id="turnLabel" class="turn">—</div>
+          </div>
+        </div>
+      </div>
+
+      <div style="margin-top:12px">
+        <div class="small">Zug (Spieler muss 1 bis 3 nehmen)</div>
+        <div class="controls-take" style="margin-top:8px">
+          <button class="btn" data-take="1">Nimm 1</button>
+          <button class="btn" data-take="2">Nimm 2</button>
+          <button class="btn" data-take="3">Nimm 3</button>
+        </div>
+        <div id="message" class="small" style="margin-top:8px;color:var(--muted)"></div>
+      </div>
+
+    </section>
+
+    <section class="board" aria-live="polite">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <div style="font-size:14px;font-weight:700">Spielfeld</div>
+        <div class="small">Hinweis: Spieler 2 startet nach der Auswahl von Spieler 1</div>
+      </div>
+
+      <div id="matches" class="matches-wrap" aria-hidden="false"></div>
+
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <div class="small">Tasten: Klick auf die Buttons, um zu ziehen</div>
+        <div>
+          <button id="undoBtn" class="btn ghost">Letzten Zug zurück</button>
+        </div>
+      </div>
+    </section>
+
+    <div class="footer">
+      <div class="small">Lokales Mehrspieler-Spiel — auf einem Gerät.</div>
+      <div id="result" class="winner"></div>
+    </div>
+  </div>
+
+  <script>
+    (function(){
+      const initialInput = document.getElementById('initial');
+      const startBtn = document.getElementById('startBtn');
+      const resetBtn = document.getElementById('resetBtn');
+      const matchesWrap = document.getElementById('matches');
+      const remainingEl = document.getElementById('remaining');
+      const turnLabel = document.getElementById('turnLabel');
+      const message = document.getElementById('message');
+      const result = document.getElementById('result');
+      const takeButtons = document.querySelectorAll('[data-take]');
+      const undoBtn = document.getElementById('undoBtn');
+
+      let total = 0;
+      let remaining = 0;
+      let currentPlayer = null; // 1 or 2
+      let history = [];
+      let lastMove = null;
+      let gameActive = false;
+
+      function renderMatches(){
+        matchesWrap.innerHTML = '';
+        for(let i=0;i<remaining;i++){
+          const m = document.createElement('div');
+          m.className = 'match';
+          m.innerHTML = '<div class="head"></div><div class="stick"></div>';
+          // staggered transform for natural look
+          const rand = (i%7)/18;
+          m.style.transform = `translateY(0) rotate(${(i%5)-2}deg)`;
+          matchesWrap.appendChild(m);
+        }
+      }
+
+      function startGame(){
+        const val = parseInt(initialInput.value,10) || 0;
+        if(val < 5){ alert('Bitte wähle mindestens 5 Streichhölzer.'); return; }
+        total = val; remaining = val; history = [];
+        // As requested: Spieler 1 wählt, danach ist Spieler 2 am Zug
+        currentPlayer = 2;
+        gameActive = true;
+        lastMove = null;
+        result.textContent = '';
+        message.textContent = 'Spiel beginnt — Spieler 2 ist am Zug.';
+        updateUI();
+        renderMatches();
+      }
+
+      function updateUI(){
+        remainingEl.textContent = remaining;
+        turnLabel.textContent = `Spieler ${currentPlayer}`;
+        // enable/disable take buttons based on remaining
+        takeButtons.forEach(b=>{
+          const n = parseInt(b.dataset.take,10);
+          b.disabled = !gameActive || n>Math.min(3,remaining);
+          b.style.opacity = b.disabled ? '0.5' : '1';
+        });
+        undoBtn.disabled = history.length === 0 || !gameActive;
+      }
+
+      function take(n){
+        if(!gameActive) return;
+        n = Math.min(n, remaining);
+        if(n<1 || n>3) return;
+        // record state for undo
+        history.push({remaining, currentPlayer});
+        lastMove = {player: currentPlayer, taken: n};
+
+        remaining -= n;
+
+        // animate removal of last n matches
+        const nodes = Array.from(matchesWrap.children);
+        for(let i=0;i<n;i++){
+          const node = nodes[nodes.length - 1 - i];
+          if(node){
+            // give small delay for each
+            setTimeout(()=>{ node.classList.add('taken'); }, i*70);
+          }
+        }
+
+        // check for end condition: whoever takes last match loses
+        if(remaining === 0){
+          gameActive = false;
+          // the player who took last (currentPlayer) loses
+          const winner = currentPlayer === 1 ? 2 : 1;
+          message.textContent = `Spiel beendet — Spieler ${winner} gewinnt!`;
+          result.textContent = `Gewinner: Spieler ${winner}`;
+          turnLabel.textContent = '—';
+          updateUI();
+          return;
+        }
+
+        // switch player
+        currentPlayer = currentPlayer === 1 ? 2 : 1;
+        message.textContent = `Spieler ${currentPlayer} ist am Zug.`;
+        updateUI();
+
+        // remove those match elements from DOM after animation
+        setTimeout(()=>{
+          for(let i=0;i<n;i++){
+            const el = matchesWrap.lastElementChild;
+            if(el) matchesWrap.removeChild(el);
+          }
+        }, 500);
+      }
+
+      takeButtons.forEach(b=>{
+        b.addEventListener('click', ()=>{
+          const n = parseInt(b.dataset.take,10);
+          take(n);
+        });
+      });
+
+      startBtn.addEventListener('click', ()=> startGame());
+      resetBtn.addEventListener('click', ()=>{
+        total = 0; remaining = 0; history = []; gameActive = false; lastMove = null; result.textContent=''; message.textContent='Zurückgesetzt.'; turnLabel.textContent='—'; remainingEl.textContent='—'; matchesWrap.innerHTML=''; updateUI();
+      });
+
+      undoBtn.addEventListener('click', ()=>{
+        if(history.length===0) return;
+        const last = history.pop();
+        // restore state
+        remaining = last.remaining;
+        currentPlayer = last.currentPlayer;
+        gameActive = true;
+        message.textContent = `Zug zurückgenommen — Spieler ${currentPlayer} ist am Zug.`;
+        // rebuild matches visually (quick way)
+        renderMatches();
+        updateUI();
+      });
+
+      // initialize
+      updateUI();
+
+      // keyboard shortcuts: 1/2/3 to take while playing
+      window.addEventListener('keydown', (e)=>{
+        if(!gameActive) return;
+        if(['1','2','3'].includes(e.key)){
+          const n = parseInt(e.key,10);
+          if(n <= Math.min(3,remaining)) take(n);
+        }
+      });
+
+    })();
+  </script>
+</body>
+</html>
